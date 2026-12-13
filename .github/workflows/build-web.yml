@@ -3,7 +3,7 @@ name: Build Titan Warfare Web
 on:
   push:
     paths:
-      - "titan-warfare-source.zip"
+      - "iron-titan-conflict-a29044f1-daa1-4782-a88b-6303fb5aa254.zip"
       - ".github/workflows/build-web.yml"
   workflow_dispatch:
 
@@ -27,17 +27,20 @@ jobs:
 
       - name: Check source archive
         run: |
-          test -f titan-warfare-source.zip || (echo "Upload the original ZIP as titan-warfare-source.zip to the repository root." && exit 1)
+          test -f iron-titan-conflict-a29044f1-daa1-4782-a88b-6303fb5aa254.zip
 
       - name: Extract Godot project
         run: |
           mkdir -p project
-          unzip -q titan-warfare-source.zip -d project
-          test -f project/project.godot || (echo "project.godot was not found at the ZIP root." && find project -maxdepth 3 -type f | head -80 && exit 1)
+          unzip -q iron-titan-conflict-a29044f1-daa1-4782-a88b-6303fb5aa254.zip -d project
+          GODOT_PROJECT=$(find project -name project.godot -print -quit)
+          test -n "$GODOT_PROJECT" || (echo "project.godot was not found in the uploaded ZIP." && find project -maxdepth 4 -type f | head -100 && exit 1)
+          PROJECT_DIR=$(dirname "$GODOT_PROJECT")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Configure Web export preset
         run: |
-          cat > project/export_presets.cfg <<'EOF'
+          cat > "$PROJECT_DIR/export_presets.cfg" <<'EOF'
           [preset.0]
           name="Web"
           platform="Web"
@@ -47,7 +50,7 @@ jobs:
           export_filter="all_resources"
           include_filter=""
           exclude_filter=""
-          export_path="../site/index.html"
+          export_path="index.html"
           encryption_include_filters=""
           encryption_exclude_filters=""
           encrypt_pck=false
@@ -68,12 +71,12 @@ jobs:
           EOF
 
       - name: Import project assets
-        run: godot --headless --editor --path project --quit
+        run: godot --headless --editor --path "$PROJECT_DIR" --quit
 
       - name: Export Web build
         run: |
           mkdir -p site
-          godot --headless --path project --export-release "Web" site/index.html
+          godot --headless --path "$PROJECT_DIR" --export-release "Web" "$GITHUB_WORKSPACE/site/index.html"
           test -f site/index.html
           ls -lah site
 
